@@ -1560,6 +1560,15 @@
             <span class="text-xs sm:text-sm font-bold text-stone-800 dark:text-stone-100 truncate">${act.name}</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+                      ${act.isCustom ? `
+            <button
+              type="button"
+              aria-label="Remove custom activity ${act.name}"
+              title="Remove this custom activity"
+              class="activity-remove w-7 h-7 rounded-lg bg-white dark:bg-[#2E2840] hover:bg-rose-100 dark:hover:bg-rose-400/20 border border-rose-200 dark:border-rose-300/20 font-bold text-rose-600 dark:text-rose-300 flex items-center justify-center transition cursor-pointer"
+            >×</button>
+          ` : ''}
+          
             <button
               type="button"
               aria-label="Decrease weight for ${act.name}"
@@ -1573,7 +1582,42 @@
             >+</button>
           </div>
         `;
+const removeButton = card.querySelector('.activity-remove');
 
+if (removeButton) {
+  removeButton.addEventListener('click', () => {
+    const shouldRemove = window.confirm(
+      `Remove "${act.name}" from the activity wheel? Any Advent days saved with this activity will keep their number and completion status, but their activity selection will be cleared.`
+    );
+
+    if (!shouldRemove) return;
+
+    state.customActivities = state.customActivities.filter(
+      item => item.id !== act.id
+    );
+
+    delete state.weights[act.id];
+
+    if (state.selectedActivityId === act.id) {
+      state.selectedActivityId = 'walking';
+    }
+
+    Object.values(state.days).forEach(dayRecord => {
+      if (dayRecord && dayRecord.activityId === act.id) {
+        dayRecord.activityId = null;
+      }
+    });
+
+    saveState();
+    renderAll();
+    showToast(`Removed ${act.name} from the wheel.`, 'info');
+  });
+}
+
+
+
+
+        
         card.querySelector('.weight-dec').addEventListener('click', () => {
           const current = state.weights[act.id] ?? act.defaultWeight ?? 1;
           state.weights[act.id] = Math.max(0, current - 1);
