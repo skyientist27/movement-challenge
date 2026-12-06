@@ -1291,13 +1291,26 @@
           wheelCtx.textAlign = 'center';
           wheelCtx.textBaseline = 'middle';
 
-          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-          wheelCtx.fillText(slice.activity.emoji, labelRadius + 8, -uniformLabelFontPx * 0.65);
-
+          // Draw the emoji and activity name on one line, side by side.
           const rawLabel = slice.activity.name === 'Lifting Weights' ? 'Weights' : slice.activity.name;
+          const gap = 3;
+
+          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          const emojiWidth = wheelCtx.measureText(slice.activity.emoji).width;
+
+          wheelCtx.font = `700 ${uniformLabelFontPx}px ${fontFamily}`;
+          const labelWidth = wheelCtx.measureText(rawLabel).width;
+          const combinedWidth = emojiWidth + gap + labelWidth;
+
+          const emojiX = labelRadius - combinedWidth / 2 + emojiWidth / 2;
+          const labelX = labelRadius + combinedWidth / 2 - labelWidth / 2;
+
+          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          wheelCtx.fillText(slice.activity.emoji, emojiX, 0);
+
           wheelCtx.font = `700 ${uniformLabelFontPx}px ${fontFamily}`;
           wheelCtx.fillStyle = slice.activity.textColor || '#1E293B';
-          wheelCtx.fillText(rawLabel, labelRadius - 6, uniformLabelFontPx * 0.72);
+          wheelCtx.fillText(rawLabel, labelX, 0);
         } else {
           wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
           wheelCtx.textAlign = 'center';
