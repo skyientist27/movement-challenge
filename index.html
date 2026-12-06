@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Movement Advent Spinner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['var(--font-sans)'],
+            display: ['var(--font-display)'],
+          },
+          colors: {
+            pastelCream: '#FDF8F2',
+            pastelApricot: '#FCE8D5',
+            pastelPeach: '#FAD6C3',
+            pastelSage: '#E3EFE8',
+            pastelLavender: '#ECE7FA',
+            pastelRose: '#F9E2EA',
+            pastelSky: '#E2EEFA',
+            nightPlum: '#181423',
+            nightCard: '#241F33',
+            nightElevated: '#2E2840',
+          },
+          boxShadow: {
+            soft: '0 10px 30px -12px rgba(92, 69, 54, 0.10), 0 4px 12px -4px rgba(92, 69, 54, 0.05)',
+            card: '0 4px 20px -6px rgba(92, 69, 54, 0.08), 0 1px 4px rgba(92, 69, 54, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================================
+       HOW TO CUSTOMIZE THE FONT YOURSELF:
+       1. Update --font-sans and --font-display below with your preferred font
+          stack (for example: "'Georgia', serif" or "'Trebuchet MS', sans-serif").
+       2. If using a Google Font, add its <link rel="stylesheet" href="...">
+          inside <head> above, then list that font family name first below.
+       ========================================================================= */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      min-height: 100%;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.theme-light {
+      background:
+        radial-gradient(circle at top right, rgba(250, 214, 195, 0.55) 0%, transparent 48%),
+        radial-gradient(circle at bottom left, rgba(227, 239, 232, 0.72) 0%, transparent 52%),
+        #FDF8F2;
+      color: #3B332E;
+    }
+
+    body.theme-dark {
+      background:
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at bottom left, rgba(125, 211, 252, 0.11) 0%, transparent 50%),
+        #181423;
+      color: #F3EEF8;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* Hide native number spinner arrows on N input */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    /* Wrapped present styling for unopened Advent calendar doors */
+    .present-box {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .present-box::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 12px;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.62);
+      pointer-events: none;
+    }
+
+    .present-box::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 12px;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.62);
+      pointer-events: none;
+    }
+
+    .theme-dark .present-box::before,
+    .theme-dark .present-box::after {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Pointer tick animation */
+    @keyframes tick-wiggle {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-14deg); }
+    }
+    .pointer-tick {
+      transform-origin: 50% 8px;
+      animation: tick-wiggle 0.12s ease-out;
+    }
+
+    @keyframes gentle-pop {
+      0% { transform: scale(0.97); }
+      60% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+    .pop-in {
+      animation: gentle-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(168, 152, 142, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(168, 152, 142, 0.7);
+    }
+  </style>
+</head>
+<body class="theme-light antialiased selection:bg-pink-200 selection:text-stone-900 dark:selection:bg-violet-700 dark:selection:text-white">
+
+  <!-- Full-Screen Pastel Sparkle Completion Overlay -->
+  <canvas
+    id="completion-sparkle-overlay"
+    aria-hidden="true"
+    style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;display:none;opacity:0;transition:opacity 1.6s ease-out;"
+  ></canvas>
+
+  <!-- Toast / Status Banner Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header -->
+  <header class="border-b border-amber-900/10 dark:border-violet-200/10 bg-[#FFFBF6]/85 dark:bg-[#221D30]/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-300 via-amber-200 to-emerald-200 dark:from-rose-400/80 dark:via-amber-300/80 dark:to-teal-300/80 flex items-center justify-center text-2xl shadow-sm shrink-0" aria-hidden="true">
+          🎀
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-stone-800 dark:text-stone-100">
+              Movement Advent Spinner
+            </h1>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100/90 dark:bg-amber-400/20 text-amber-900 dark:text-amber-200 border border-amber-300/60 dark:border-amber-300/25">
+              25-Day Challenge
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        id="btn-theme-toggle"
+        type="button"
+        aria-label="Toggle light or dark mode"
+        class="self-start sm:self-auto px-3.5 py-2 rounded-2xl border border-stone-200/90 dark:border-violet-200/15 bg-pastelCream/90 dark:bg-[#2E2840] hover:bg-pastelApricot/80 dark:hover:bg-[#38304D] text-stone-800 dark:text-stone-100 font-semibold text-xs sm:text-sm transition flex items-center gap-2 shadow-2xs cursor-pointer"
+      >
+        <span id="theme-icon" aria-hidden="true">🌙</span>
+        <span id="theme-label">Dark Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+    <!-- Top Grid: Left = Number N & Wheel | Right = Prescription & Activity Odds/Weights -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- Left Column: Number N Input + Animated Activity Wheel -->
+      <div class="lg:col-span-6 bg-[#FFFDF9]/95 dark:bg-[#241F33] rounded-3xl border border-stone-200/80 dark:border-violet-200/12 shadow-soft p-5 sm:p-7 space-y-6">
+
+        <!-- Step 1: Number N -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label for="input-n" class="text-sm font-bold uppercase tracking-wider text-stone-700 dark:text-stone-200 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-pink-200/85 dark:bg-pink-400/20 text-stone-800 dark:text-pink-200 text-xs font-extrabold flex items-center justify-center">1</span>
+              <span>N (1-25)</span>
+            </label>
+            <span class="text-xs font-medium text-stone-500 dark:text-stone-400">
+              Active Advent Day: <strong id="active-day-label" class="text-stone-800 dark:text-stone-100">Day 1</strong>
+            </span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="flex-1">
+              <input
+                id="input-n"
+                type="number"
+                min="1"
+                max="25"
+                step="1"
+                value="8"
+                placeholder="N (1-25)"
+                aria-label="N (1-25)"
+                class="w-full rounded-2xl border-2 border-stone-200/90 dark:border-violet-200/15 focus:border-purple-400 dark:focus:border-violet-400 focus:ring-4 focus:ring-purple-200/40 dark:focus:ring-violet-400/20 px-4 py-3 text-2xl font-extrabold text-stone-800 dark:text-stone-100 bg-pastelCream/70 dark:bg-[#1B1726] transition outline-none"
+              />
+            </div>
+
+            <button
+              id="btn-random-n"
+              type="button"
+              class="px-4 py-3 rounded-2xl border border-purple-200/90 dark:border-violet-300/25 bg-pastelLavender/75 dark:bg-violet-400/15 hover:bg-pastelLavender dark:hover:bg-violet-400/25 active:scale-[0.99] text-stone-800 dark:text-violet-100 font-semibold text-sm transition flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              title="Pick a random number between 1 and 25"
+            >
+              <svg class="w-4 h-4 text-purple-700 dark:text-violet-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Quick 1–25
+            </button>
+          </div>
+
+          <!-- Quick-Pick Buttons for 1-25 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Quick-Pick 1–25</span>
+              <span class="text-[11px] text-stone-400 dark:text-stone-500">Tap any number</span>
+            </div>
+            <div id="quick-pick-grid" class="grid grid-cols-5 sm:grid-cols-9 md:grid-cols-13 gap-1.5">
+              <!-- Populated via JS (1..25) -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Animated Activity Wheel -->
+        <div class="pt-2 border-t border-stone-100 dark:border-violet-200/10 flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-3 gap-2 flex-wrap">
+            <span class="text-sm font-bold uppercase tracking-wider text-stone-700 dark:text-stone-200 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-sky-200/85 dark:bg-sky-400/20 text-stone-800 dark:text-sky-200 text-xs font-extrabold flex items-center justify-center">2</span>
+              Activity Spinner Wheel
+            </span>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-200 cursor-pointer select-none bg-pastelSage/80 dark:bg-[#2E2840] hover:bg-pastelSage dark:hover:bg-[#38304D] px-3 py-1.5 rounded-full transition">
+              <input id="toggle-wildcard" type="checkbox" checked class="rounded border-stone-300 text-pink-400 focus:ring-pink-300 cursor-pointer" />
+              Include Cozy Wildcard
+            </label>
+          </div>
+
+          <!-- Wheel Wrapper with Top Pointer -->
+          <div class="relative w-full max-w-[330px] aspect-square flex items-center justify-center my-1">
+            <!-- Inline SVG Pointer Arrow at 12 o'clock -->
+            <div id="wheel-pointer" class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-md pointer-events-none">
+              <svg class="w-9 h-11 text-stone-700 dark:text-amber-200" viewBox="0 0 36 44" fill="currentColor" aria-hidden="true">
+                <path d="M18 43L3.5 13.5C1.8 10.1 4.2 6 8 6h20c3.8 0 6.2 4.1 4.5 7.5L18 43z" />
+                <circle cx="18" cy="12" r="4" fill="#FDE68A" />
+              </svg>
+            </div>
+
+            <!-- Canvas Wheel -->
+            <canvas
+              id="activity-wheel"
+              class="w-full h-full rounded-full shadow-lg border-4 border-white dark:border-[#2E2840] ring-2 ring-amber-900/10 dark:ring-violet-200/15"
+              aria-label="Animated activity wheel"
+            ></canvas>
+
+            <!-- Center Cap Spin Button -->
+            <button
+              id="btn-center-spin"
+              type="button"
+              aria-label="Spin wheel"
+              class="absolute w-16 h-16 rounded-full bg-[#FFFDF9] dark:bg-[#2E2840] hover:bg-pastelApricot/70 dark:hover:bg-[#3A3250] active:scale-95 text-stone-800 dark:text-stone-100 font-extrabold text-xs uppercase tracking-wider shadow-xl border-4 border-purple-200 dark:border-violet-300/70 flex items-center justify-center z-10 transition cursor-pointer"
+            >
+              Spin
+            </button>
+          </div>
+
+          <!-- Primary Spin Action Button (Pastel Pink -> Purple -> Blue -> Orange Gradient) -->
+          <div class="w-full mt-4 flex flex-col sm:flex-row gap-3">
+            <button
+              id="btn-spin"
+              type="button"
+              class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-200 via-purple-200 via-sky-200 to-orange-200 hover:from-pink-300 hover:via-purple-300 hover:via-sky-300 hover:to-orange-300 active:scale-[0.99] text-stone-800 font-extrabold text-base shadow-md shadow-purple-200/45 dark:shadow-none border border-white/80 transition flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+              </svg>
+              <span id="spin-btn-label">Spin for Activity</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Activity Prescription Card + Streamlined Activity Odds & Weights -->
+      <div class="lg:col-span-6 space-y-6">
+
+        <!-- Activity Result & Prescription Card -->
+        <div id="result-card" class="bg-[#FFFDF9]/95 dark:bg-[#241F33] rounded-3xl border border-stone-200/80 dark:border-violet-200/12 shadow-soft p-5 sm:p-7 space-y-5 pop-in">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div id="result-icon-badge" class="w-14 h-14 rounded-2xl bg-pastelSage dark:bg-emerald-400/20 text-stone-800 dark:text-emerald-200 flex items-center justify-center text-2xl shadow-inner shrink-0">
+                🚶‍♀️
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200 bg-pastelApricot dark:bg-amber-400/20 px-2.5 py-0.5 rounded-full">
+                    N = <span id="result-n-display">8</span>
+                  </span>
+                  <span id="result-mode-pill" class="text-xs font-semibold uppercase tracking-wider text-emerald-900 dark:text-emerald-200 bg-pastelSage dark:bg-emerald-400/20 px-2.5 py-0.5 rounded-full">
+                    Classic
+                  </span>
+                </div>
+                <h2 id="result-activity-name" class="text-2xl sm:text-3xl font-extrabold text-stone-800 dark:text-stone-100 mt-1">
+                  Walking
+                </h2>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Selector (Only "Easy / Low-Energy" and "Classic") -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Effort Mode</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 bg-[#F5EDE3] dark:bg-[#1B1726] p-1.5 rounded-2xl">
+              <button
+                type="button"
+                data-mode="easy"
+                class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
+              >
+                Easy / Low-Energy
+              </button>
+              <button
+                type="button"
+                data-mode="standard"
+                class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white dark:bg-[#2E2840] text-stone-900 dark:text-stone-100 shadow-xs cursor-pointer"
+              >
+                Classic
+              </button>
+            </div>
+          </div>
+
+          <!-- Main Prescription Callout -->
+          <div id="prescription-box" class="rounded-2xl bg-gradient-to-br from-pastelSage/80 via-pastelCream to-pastelApricot/65 dark:from-emerald-950/50 dark:via-[#2A243B] dark:to-rose-950/35 border border-stone-200/80 dark:border-violet-200/12 p-4 sm:p-5 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Today's Challenge Prescription</div>
+            <p id="prescription-primary" class="text-lg sm:text-xl font-bold text-stone-800 dark:text-stone-100 leading-snug">
+              8 min brisk or scenic walk
+            </p>
+            <p id="prescription-detail" class="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+              Enjoy a comfortable, unhurried pace—showing up counts as a win!
+            </p>
+          </div>
+
+          <!-- Both Modes Preview for Current N & Activity -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Modes at a Glance for N = <span id="preview-n-label">8</span>
+            </div>
+            <div id="all-modes-preview" class="grid grid-cols-1 gap-2 text-xs">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Mulligan / Re-spin Safety Valve -->
+          <div class="pt-2 border-t border-stone-100 dark:border-violet-200/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <p class="text-xs text-stone-500 dark:text-stone-400">
+              <strong class="text-stone-700 dark:text-stone-200">Safety Valve:</strong> Low energy or tough day? Take a mulligan re-spin with zero guilt.
+            </p>
+            <button
+              id="btn-mulligan"
+              type="button"
+              class="px-4 py-2.5 rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#2E2840] hover:bg-pastelApricot/50 dark:hover:bg-[#38304D] active:scale-[0.99] text-stone-800 dark:text-stone-100 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-purple-600 dark:text-violet-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Mulligan Re-Spin
+            </button>
+          </div>
+        </div>
+
+        <!-- Streamlined Activity Odds & Weights + Add Activity On-the-Fly -->
+        <div class="bg-[#FFFDF9]/95 dark:bg-[#241F33] rounded-3xl border border-stone-200/80 dark:border-violet-200/12 shadow-card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-base font-bold text-stone-800 dark:text-stone-100">Activity Odds &amp; Weights</h3>
+            <button
+              id="btn-toggle-add-activity"
+              type="button"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-pastelLavender hover:bg-purple-200/80 dark:bg-violet-400/20 dark:hover:bg-violet-400/30 text-stone-800 dark:text-violet-100 border border-purple-300/50 dark:border-violet-300/20 transition cursor-pointer"
+            >
+              + Add Activity
+            </button>
+          </div>
+
+          <!-- Collapsible On-the-Fly Custom Activity Creator -->
+          <form id="add-activity-form" class="hidden rounded-2xl bg-pastelLavender/45 dark:bg-[#1B1726]/85 border border-purple-200/70 dark:border-violet-200/15 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-violet-200">New Wheel Activity</span>
+              <span class="text-[11px] text-stone-500 dark:text-stone-400">Auto-scales with N</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div class="sm:col-span-1">
+                <label for="new-activity-emoji" class="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Emoji</label>
+                <input
+                  id="new-activity-emoji"
+                  type="text"
+                  maxlength="4"
+                  value="🌿"
+                  class="w-full rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#241F33] px-3 py-2 text-sm text-center outline-none focus:border-purple-400"
+                />
+              </div>
+              <div class="sm:col-span-3">
+                <label for="new-activity-name" class="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Activity Name</label>
+                <input
+                  id="new-activity-name"
+                  type="text"
+                  placeholder="e.g., Stretching, Roller Skating, Gardening"
+                  required
+                  class="w-full rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#241F33] px-3 py-2 text-sm text-stone-800 dark:text-stone-100 outline-none focus:border-purple-400"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="new-activity-preset" class="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">How N Scales</label>
+                <select
+                  id="new-activity-preset"
+                  class="w-full rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#241F33] px-3 py-2 text-xs sm:text-sm text-stone-800 dark:text-stone-100 outline-none focus:border-purple-400"
+                >
+                  <option value="minutes" selected>Minutes (Easy: ½×N min, Classic: N min)</option>
+                  <option value="reps">Reps / Sets (Easy: ½×N reps, Classic: N reps)</option>
+                  <option value="distance">Distance / Laps (Easy: ¼×N, Classic: ½×N)</option>
+                  <option value="custom">Custom Unit / Label</option>
+                </select>
+              </div>
+              <div id="custom-unit-wrapper" class="hidden">
+                <label for="new-activity-unit" class="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Unit Label (optional)</label>
+                <input
+                  id="new-activity-unit"
+                  type="text"
+                  placeholder="e.g., laps, blocks, stretches"
+                  class="w-full rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#241F33] px-3 py-2 text-xs sm:text-sm text-stone-800 dark:text-stone-100 outline-none focus:border-purple-400"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button
+                id="btn-cancel-add-activity"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-300 hover:bg-white/70 dark:hover:bg-[#2E2840] transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="px-4 py-1.5 rounded-xl text-xs font-bold bg-purple-400 hover:bg-purple-500 text-stone-900 shadow-2xs transition cursor-pointer"
+              >
+                Add to Wheel
+              </button>
+            </div>
+          </form>
+
+          <div id="weights-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Advent Challenge Tracker (Days 1-25) -->
+    <section class="bg-[#FFFDF9]/95 dark:bg-[#241F33] rounded-3xl border border-stone-200/80 dark:border-violet-200/12 shadow-soft p-5 sm:p-7 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-stone-800 dark:text-stone-100 flex items-center gap-2">
+            <span>25-Day Advent Challenge Board</span>
+            <span id="persistence-status" role="status" aria-live="polite" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pastelSage dark:bg-emerald-400/15 text-stone-700 dark:text-emerald-200">Checking save support…</span>
+          </h2>
+          <p class="text-sm text-stone-600 dark:text-stone-300 mt-0.5">
+            Select any wrapped box to open or inspect its number <span class="font-semibold">N</span>, activity, and completion check-in.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <button
+            id="btn-toggle-complete"
+            type="button"
+            class="px-3.5 py-2 rounded-xl border border-stone-200 dark:border-violet-200/15 hover:border-emerald-400 hover:bg-pastelSage/60 dark:hover:bg-emerald-400/15 text-stone-700 dark:text-stone-200 hover:text-emerald-900 dark:hover:text-emerald-200 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <svg id="complete-check-icon" class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+            <span id="complete-btn-text">Mark Day 1 Complete</span>
+          </button>
+          <button
+            id="btn-assign-current-day"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-pastelApricot hover:bg-amber-200/80 dark:bg-amber-400/20 dark:hover:bg-amber-400/30 text-stone-800 dark:text-amber-100 font-semibold text-xs sm:text-sm transition cursor-pointer"
+          >
+            Save Current to <span id="assign-day-btn-label">Day 1</span>
+          </button>
+          <button
+            id="btn-reset-challenge"
+            type="button"
+            class="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-400/25 bg-pastelRose/75 hover:bg-pastelRose dark:bg-rose-400/15 dark:hover:bg-rose-400/25 text-rose-800 dark:text-rose-200 font-semibold text-xs sm:text-sm transition cursor-pointer"
+          >
+            Reset Challenge
+          </button>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center gap-4 text-xs text-stone-600 dark:text-stone-300 border-b border-stone-100 dark:border-violet-200/10 pb-3">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded bg-purple-300 inline-block"></span> Selected Day
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded bg-emerald-400 inline-block"></span> Completed Day
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded bg-pastelApricot border border-amber-300 inline-block"></span> Opened (In Progress)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded bg-pink-200 border border-pink-300 inline-block"></span> Wrapped Present
+        </span>
+      </div>
+
+      <!-- 25 Tiles Grid -->
+      <div id="advent-grid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-3">
+        <!-- Populated via JS (Days 1..25) -->
+      </div>
+
+      <!-- Selected Day Detail Strip (No "Load into spinner" button) -->
+      <div id="selected-day-inspector" class="rounded-2xl bg-pastelCream/80 dark:bg-[#1B1726]/85 border border-stone-200/80 dark:border-violet-200/12 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Selected Advent Door: <span id="inspector-day-title" class="text-stone-800 dark:text-stone-100">Day 1</span>
+          </div>
+          <div id="inspector-summary" class="text-sm font-medium text-stone-700 dark:text-stone-200">
+            Wrapped and waiting. Pick N, spin the wheel, and click "Save Current" or "Mark Day Complete".
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="btn-clear-day"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#2E2840] hover:bg-pastelRose/70 dark:hover:bg-rose-400/20 border border-stone-200 dark:border-violet-200/15 hover:border-rose-200 text-stone-600 dark:text-stone-300 hover:text-rose-800 dark:hover:text-rose-200 font-semibold text-xs transition cursor-pointer"
+          >
+            Clear Day
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Formula Reference Table (Word "rolled" removed) -->
+    <section class="bg-[#FFFDF9]/95 dark:bg-[#241F33] rounded-3xl border border-stone-200/80 dark:border-violet-200/12 shadow-soft p-5 sm:p-7 space-y-4">
+      <div>
+        <h2 class="text-lg font-extrabold text-stone-800 dark:text-stone-100">Challenge Formula Reference Table</h2>
+        <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300">
+          How your number <span class="font-semibold text-stone-800 dark:text-stone-100">N</span> translates across all activities.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto rounded-2xl border border-stone-200/80 dark:border-violet-200/12">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-pastelCream dark:bg-[#1B1726] text-stone-700 dark:text-stone-200 border-b border-stone-200/80 dark:border-violet-200/12">
+              <th class="py-3 px-4 font-bold">Activity</th>
+              <th class="py-3 px-4 font-bold">Easy / Low-Energy</th>
+              <th class="py-3 px-4 font-bold">Classic</th>
+            </tr>
+          </thead>
+          <tbody id="reference-table-body" class="divide-y divide-stone-100 dark:divide-violet-200/10 text-stone-700 dark:text-stone-200">
+            <!-- Populated via JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/45 backdrop-blur-xs p-4">
+    <div class="bg-[#FFFDF9] dark:bg-[#241F33] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200 dark:border-violet-200/15 space-y-4 pop-in">
+      <h3 id="modal-title" class="text-lg font-extrabold text-stone-800 dark:text-stone-100">Reset 25-Day Challenge?</h3>
+      <p id="modal-message" class="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+        This will clear all saved entries and completion checkmarks across Days 1–25. Your wheel weights and current number N will stay intact.
+      </p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          id="modal-cancel-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl border border-stone-200 dark:border-violet-200/15 bg-white dark:bg-[#2E2840] hover:bg-stone-100 dark:hover:bg-[#38304D] text-stone-700 dark:text-stone-200 font-semibold text-sm transition cursor-pointer"
+        >
+          Keep Progress
+        </button>
+        <button
+          id="modal-confirm-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm transition shadow-xs cursor-pointer"
+        >
+          Yes, Reset Board
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Advent Movement Spinner & Roll Calculator
+     * Self-contained application logic with defensive checks, Canvas wheel renderer,
+     * dynamic formula calculator, custom activity creator, and localStorage state.
+     */
+
+    // =========================================================================
+    // 1. ACTIVITY DEFINITIONS & FORMULA ENGINE
+    // =========================================================================
+    const BASE_ACTIVITIES = [
+      {
+        id: 'walking',
+        name: 'Walking',
+        emoji: '🚶‍♀️',
+        color: '#A7F3D0',
+        textColor: '#1E293B',
+        defaultWeight: 2,
+        formulas: {
+          easy: (n) => ({
+            primary: `${fmtNum(0.5 * n)} min gentle stroll (or ${n} min very gentle pace)`,
+            detail: 'Keep shoulders relaxed and enjoy an easy, unhurried pace with zero pressure.'
+          }),
+          standard: (n) => ({
+            primary: `${n} min brisk or scenic walk`,
+            detail: 'Head out at a lively, comfortable walking rhythm and enjoy the movement.'
+          })
+        },
+        refTable: {
+          easy: '0.5 × N min gentle stroll (or N min very gentle pace)',
+          standard: 'N min brisk or scenic walk'
+        }
+      },
+      {
+        id: 'hiking',
+        name: 'Hiking',
+        emoji: '🥾',
+        color: '#BAE6FD',
+        textColor: '#1E293B',
+        defaultWeight: 2,
+        formulas: {
+          easy: (n) => ({
+            primary: `${n} min on a flat or easy park path`,
+            detail: 'Stick to smooth terrain, take scenic pauses, and breathe easy.'
+          }),
+          standard: (n) => ({
+            primary: `${n} min on a mild trail`,
+            detail: 'Choose a gentle trail with light elevation and steady, comfortable footing.'
+          })
+        },
+        refTable: {
+          easy: 'N min on a flat / easy path',
+          standard: 'N min on a mild trail'
+        }
+      },
+      {
+        id: 'biking',
+        name: 'Bike Riding',
+        emoji: '🚴',
+        color: '#FDE68A',
+        textColor: '#1E293B',
+        defaultWeight: 2,
+        formulas: {
+          easy: (n) => ({
+            primary: `${fmtNum(0.25 * n)} miles (or ${fmtNum(0.5 * n)} min easy spin)`,
+            detail: 'Keep gears light and cadence smooth—an easy cruise counts.'
+          }),
+          standard: (n) => ({
+            primary: `${fmtNum(0.5 * n)} miles (or ${n} min easy ride)`,
+            detail: 'A breezy ride along a path, neighborhood loop, or stationary bike.'
+          })
+        },
+        refTable: {
+          easy: '0.25 × N mi (or 0.5 × N min easy spin)',
+          standard: '0.5 × N mi (or N min easy ride)'
+        }
+      },
+      {
+        id: 'yoga',
+        name: 'Yoga',
+        emoji: '🧘',
+        color: '#DDD6FE',
+        textColor: '#1E293B',
+        defaultWeight: 1,
+        formulas: {
+          easy: (n) => ({
+            primary: `${fmtNum(0.5 * n)} min gentle stretch or breathing`,
+            detail: 'Focus on slow breaths, neck/hip release, or restorative poses.'
+          }),
+          standard: (n) => ({
+            primary: `${n} min yoga or mobility flow`,
+            detail: 'Follow a gentle-to-moderate flow or joint mobility routine at your own pace.'
+          })
+        },
+        refTable: {
+          easy: '0.5 × N min gentle stretch / breathing',
+          standard: 'N min yoga or mobility flow'
+        }
+      },
+      {
+        id: 'swimming',
+        name: 'Swimming',
+        emoji: '🏊',
+        color: '#99F6E4',
+        textColor: '#1E293B',
+        defaultWeight: 1,
+        formulas: {
+          easy: (n) => ({
+            primary: `${n} min easy water play, floating, or water walking`,
+            detail: 'Low-impact and joint-friendly—simply moving and relaxing in water counts.'
+          }),
+          standard: (n) => ({
+            primary: `${n} pool lengths (or ${fmtNum(1.5 * n)} min in pool)`,
+            detail: 'Swim lengths or move steadily in the water with rests whenever you want them.'
+          })
+        },
+        refTable: {
+          easy: 'N min easy water play / floating / walking',
+          standard: 'N pool lengths (or 1.5 × N min in pool)'
+        }
+      },
+      {
+        id: 'lifting',
+        name: 'Lifting Weights',
+        emoji: '🏋️',
+        color: '#FBCFE8',
+        textColor: '#1E293B',
+        defaultWeight: 1,
+        formulas: {
+          easy: (n) => ({
+            primary: `${n} total reps of 1–2 easy bodyweight or light moves`,
+            detail: 'Think wall push-ups, glute bridges, or light weights—stop well before fatigue.'
+          }),
+          standard: (n) => ({
+            primary: `${n} total working sets (8–12 reps per set)`,
+            detail: 'Spread the sets across 2–3 comfortable exercises with plenty of rest.'
+          })
+        },
+        refTable: {
+          easy: 'N total reps of 1–2 easy bodyweight / light moves',
+          standard: 'N total working sets (8–12 reps)'
+        }
+      }
+    ];
+
+    const WILDCARD_ACTIVITY = {
+      id: 'wildcard',
+      name: 'Cozy Wildcard',
+      emoji: '✨',
+      color: '#FED7AA',
+      textColor: '#1E293B',
+      defaultWeight: 1,
+      formulas: {
+        easy: (n) => ({
+          primary: `Fresh-air pause + ${fmtNum(Math.min(10, Math.max(5, Math.round(0.5 * n))))} min favorite gentle move`,
+          detail: 'Wildcard grace! Step out for fresh air and pick whatever feels kindest.'
+        }),
+        standard: (n) => ({
+          primary: `Your choice of any activity — capped at ${Math.min(20, n)} min or half effort`,
+          detail: `Wildcard bonus for N = ${n}: pick the activity you enjoy most and keep it light.`
+        })
+      },
+      refTable: {
+        easy: 'Fresh-air pause + gentle move (5–10 min)',
+        standard: 'Any activity of choice'
+      }
+    };
+
+    const PASTEL_WHEEL_COLORS = [
+      '#FBCFE8', // Pastel pink
+      '#DDD6FE', // Pastel purple
+      '#BAE6FD', // Pastel blue
+      '#FED7AA', // Pastel orange
+      '#A7F3D0', // Pastel mint
+      '#FDE68A', // Pastel butter
+      '#E9D5FF', // Soft lilac
+      '#C7D2FE'  // Soft periwinkle
+    ];
+
+    const PRESENT_WRAP_STYLES = [
+      'bg-pink-200/90 dark:bg-pink-400/25 border-pink-300 dark:border-pink-300/30 text-stone-800 dark:text-pink-100',
+      'bg-purple-200/90 dark:bg-purple-400/25 border-purple-300 dark:border-purple-300/30 text-stone-800 dark:text-purple-100',
+      'bg-sky-200/90 dark:bg-sky-400/25 border-sky-300 dark:border-sky-300/30 text-stone-800 dark:text-sky-100',
+      'bg-orange-200/90 dark:bg-orange-300/25 border-orange-300 dark:border-orange-200/30 text-stone-800 dark:text-orange-100',
+      'bg-emerald-200/90 dark:bg-emerald-400/25 border-emerald-300 dark:border-emerald-300/30 text-stone-800 dark:text-emerald-100'
+    ];
+
+    function buildCustomActivity(rawName, rawEmoji, preset, customUnit, colorIdx = 0) {
+      const cleanName = String(rawName || '').trim();
+      const emoji = String(rawEmoji || '').trim() || '🌿';
+      const cleanUnit = String(customUnit || '').trim();
+      const id = 'custom_' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+      const color = PASTEL_WHEEL_COLORS[colorIdx % PASTEL_WHEEL_COLORS.length];
+
+      if (preset === 'reps') {
+        return {
+          id,
+          name: cleanName,
+          emoji,
+          color,
+          textColor: '#1E293B',
+          defaultWeight: 1,
+          isCustom: true,
+          formulas: {
+            easy: (n) => ({
+              primary: `${Math.max(1, Math.round(0.5 * n))} easy reps of ${cleanName}`,
+              detail: `Gentle low-energy pace for ${cleanName}—stop comfortably before strain.`
+            }),
+            standard: (n) => ({
+              primary: `${n} reps / sets of ${cleanName}`,
+              detail: `Classic target for ${cleanName} at a steady, enjoyable rhythm.`
+            })
+          },
+          refTable: {
+            easy: '~0.5 × N easy reps (min 1)',
+            standard: 'N reps / sets'
+          }
+        };
+      }
+
+      if (preset === 'distance') {
+        return {
+          id,
+          name: cleanName,
+          emoji,
+          color,
+          textColor: '#1E293B',
+          defaultWeight: 1,
+          isCustom: true,
+          formulas: {
+            easy: (n) => ({
+              primary: `${(0.25 * n).toFixed(1)} units of ${cleanName}`,
+              detail: `Easy, unhurried distance or laps for ${cleanName}.`
+            }),
+            standard: (n) => ({
+              primary: `${(0.5 * n).toFixed(1)} units of ${cleanName}`,
+              detail: `Classic distance or lap target for ${cleanName}.`
+            })
+          },
+          refTable: {
+            easy: '0.25 × N units',
+            standard: '0.5 × N units'
+          }
+        };
+      }
+
+      if (preset === 'custom') {
+        const unitSuffix = cleanUnit ? ` ${cleanUnit}` : ' units';
+        return {
+          id,
+          name: cleanName,
+          emoji,
+          color,
+          textColor: '#1E293B',
+          defaultWeight: 1,
+          isCustom: true,
+          formulas: {
+            easy: (n) => ({
+              primary: `${Math.max(1, Math.round(0.5 * n))}${unitSuffix} of ${cleanName} (easy)`,
+              detail: `Light, low-pressure version of ${cleanName}.`
+            }),
+            standard: (n) => ({
+              primary: `${n}${unitSuffix} of ${cleanName}`,
+              detail: `Classic amount of ${cleanName} for N = ${n}.`
+            })
+          },
+          refTable: {
+            easy: `~0.5 × N${unitSuffix} (min 1)`,
+            standard: `N${unitSuffix}`
+          }
+        };
+      }
+
+      return {
+        id,
+        name: cleanName,
+        emoji,
+        color,
+        textColor: '#1E293B',
+        defaultWeight: 1,
+        isCustom: true,
+        formulas: {
+          easy: (n) => ({
+            primary: `${Math.max(1, Math.round(0.5 * n))} min gentle ${cleanName}`,
+            detail: `Cozy, low-energy session of ${cleanName}—keep it relaxed and fun.`
+          }),
+          standard: (n) => ({
+            primary: `${n} min ${cleanName}`,
+            detail: `Classic ${n}-minute session of ${cleanName}.`
+          })
+        },
+        refTable: {
+          easy: '~0.5 × N min gentle (min 1 min)',
+          standard: 'N min'
+        }
+      };
+    }
+
+    function fmtNum(val) {
+      if (!Number.isFinite(val)) return '0';
+      const rounded = Math.round(val * 100) / 100;
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed((rounded * 10) % 1 === 0 ? 1 : 2);
+    }
+
+    function sanitizeN(val) {
+      const parsed = parseInt(val, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) return 1;
+      return Math.min(25, parsed);
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'advent_movement_spinner_v3';
+
+    function createDefaultAdventDays() {
+      const days = {};
+      for (let d = 1; d <= 25; d++) {
+        days[d] = {
+          n: null,
+          activityId: null,
+          mode: 'standard',
+          completed: false,
+          opened: false,
+          updatedAt: null
+        };
+      }
+      return days;
+    }
+
+    const state = {
+      theme: 'light',
+      n: 8,
+      selectedActivityId: 'walking',
+      mode: 'standard', // 'easy' | 'standard'
+      includeWildcard: true,
+      customActivities: [],
+      weights: BASE_ACTIVITIES.reduce((acc, act) => {
+        acc[act.id] = act.defaultWeight;
+        return acc;
+      }, { wildcard: WILDCARD_ACTIVITY.defaultWeight }),
+      selectedDay: 1,
+      days: createDefaultAdventDays(),
+      wheelAngle: 0,
+      isSpinning: false
+    };
+
+    function getAllActivities(includeWildcard = true) {
+      const list = [...BASE_ACTIVITIES, ...state.customActivities];
+      if (includeWildcard) {
+        list.push(WILDCARD_ACTIVITY);
+      }
+      return list;
+    }
+
+    function getActivityById(id) {
+      return getAllActivities(true).find(a => a.id === id) || BASE_ACTIVITIES[0];
+    }
+
+    function setPersistenceStatus(message, failed = false) {
+      const status = document.getElementById('persistence-status');
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle('bg-rose-100', failed);
+      status.classList.toggle('text-rose-800', failed);
+      status.classList.toggle('dark:bg-rose-400/20', failed);
+      status.classList.toggle('dark:text-rose-200', failed);
+      status.classList.toggle('bg-pastelSage', !failed);
+      status.classList.toggle('text-stone-700', !failed);
+      status.classList.toggle('dark:bg-emerald-400/15', !failed);
+      status.classList.toggle('dark:text-emerald-200', !failed);
+    }
+
+    // Test actual read/write access before relying on browser storage.
+    function checkStorageAccess() {
+      try {
+        const testKey = '__movement_advent_storage_test__';
+        localStorage.setItem(testKey, 'ok');
+        const worked = localStorage.getItem(testKey) === 'ok';
+        localStorage.removeItem(testKey);
+        if (!worked) throw new Error('Storage read-back test failed.');
+        setPersistenceStatus('Auto-save ready on this browser');
+        return true;
+      } catch (err) {
+        console.warn('Browser storage is unavailable:', err);
+        setPersistenceStatus('Auto-save unavailable in this embed/browser', true);
+        return false;
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('advent_movement_spinner_v2')
+          || localStorage.getItem('advent_movement_spinner_v1');
+        if (!raw) {
+          setPersistenceStatus('Auto-save ready on this browser');
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+
+        if (parsed.theme === 'dark' || parsed.theme === 'light') {
+          state.theme = parsed.theme;
+        }
+        if (typeof parsed.n === 'number' && Number.isFinite(parsed.n)) {
+          state.n = sanitizeN(parsed.n);
+        }
+        if (Array.isArray(parsed.customActivities)) {
+          state.customActivities = parsed.customActivities
+            .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim())
+            .map((item, idx) => {
+              const built = buildCustomActivity(
+                item.name,
+                item.emoji || '🌿',
+                item.preset || 'minutes',
+                item.unit || '',
+                idx
+              );
+              return {
+                ...built,
+                id: item.id,
+                color: typeof item.color === 'string' ? item.color : built.color,
+                preset: item.preset || 'minutes',
+                unit: item.unit || ''
+              };
+            });
+        }
+        if (typeof parsed.includeWildcard === 'boolean') {
+          state.includeWildcard = parsed.includeWildcard;
+        }
+        if (parsed.weights && typeof parsed.weights === 'object') {
+          Object.keys(parsed.weights).forEach((k) => {
+            const w = Number(parsed.weights[k]);
+            if (Number.isFinite(w) && w >= 0 && w <= 5) {
+              state.weights[k] = Math.round(w);
+            }
+          });
+        }
+        getAllActivities(true).forEach((act) => {
+          if (typeof state.weights[act.id] !== 'number') {
+            state.weights[act.id] = act.defaultWeight ?? 1;
+          }
+        });
+        if (typeof parsed.selectedActivityId === 'string') {
+          const pool = getAllActivities(true);
+          if (pool.some(a => a.id === parsed.selectedActivityId)) {
+            state.selectedActivityId = parsed.selectedActivityId;
+          }
+        }
+        if (parsed.mode === 'easy' || parsed.mode === 'standard') {
+          state.mode = parsed.mode;
+        } else {
+          state.mode = 'standard';
+        }
+        if (typeof parsed.selectedDay === 'number' && parsed.selectedDay >= 1 && parsed.selectedDay <= 25) {
+          state.selectedDay = parsed.selectedDay;
+        }
+        if (parsed.days && typeof parsed.days === 'object') {
+          for (let d = 1; d <= 25; d++) {
+            const rawDay = parsed.days[d];
+            if (rawDay && typeof rawDay === 'object') {
+              const hasSavedData = rawDay.n !== null && rawDay.n !== undefined || typeof rawDay.activityId === 'string';
+              state.days[d] = {
+                n: typeof rawDay.n === 'number' ? sanitizeN(rawDay.n) : null,
+                activityId: typeof rawDay.activityId === 'string' ? rawDay.activityId : null,
+                mode: rawDay.mode === 'easy' ? 'easy' : 'standard',
+                completed: Boolean(rawDay.completed),
+                opened: Boolean(rawDay.opened || rawDay.completed || hasSavedData),
+                updatedAt: rawDay.updatedAt || null
+              };
+            }
+          }
+        }
+        if (typeof parsed.wheelAngle === 'number' && Number.isFinite(parsed.wheelAngle)) {
+          state.wheelAngle = parsed.wheelAngle;
+        }
+        setPersistenceStatus('Previous progress restored');
+      } catch (err) {
+        console.warn('Could not load saved state:', err);
+        setPersistenceStatus('Could not load saved progress', true);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          theme: state.theme,
+          n: state.n,
+          selectedActivityId: state.selectedActivityId,
+          mode: state.mode,
+          includeWildcard: state.includeWildcard,
+          customActivities: state.customActivities.map(c => ({
+            id: c.id,
+            name: c.name,
+            emoji: c.emoji,
+            color: c.color,
+            preset: c.preset || 'minutes',
+            unit: c.unit || ''
+          })),
+          weights: state.weights,
+          selectedDay: state.selectedDay,
+          days: state.days,
+          wheelAngle: state.wheelAngle
+        }));
+        setPersistenceStatus('Progress saved on this browser');
+        return true;
+      } catch (err) {
+        console.warn('Could not save state:', err);
+        setPersistenceStatus('Save failed — browser storage blocked or full', true);
+        return false;
+      }
+    }
+
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.body.classList.toggle('theme-dark', isDark);
+      document.body.classList.toggle('theme-light', !isDark);
+
+      const icon = document.getElementById('theme-icon');
+      const label = document.getElementById('theme-label');
+      if (icon && label) {
+        icon.textContent = isDark ? '☀️' : '🌙';
+        label.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      }
+      drawWheel();
+    }
+
+    // =========================================================================
+    // 3. TOAST & MODAL HELPERS
+    // =========================================================================
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toneStyles = {
+        info: 'bg-stone-800 text-stone-100 border-stone-600',
+        success: 'bg-emerald-800 text-emerald-50 border-emerald-600',
+        warn: 'bg-amber-800 text-amber-50 border-amber-600'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-xs sm:text-sm font-semibold shadow-xl pop-in ${toneStyles[tone] || toneStyles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2600);
+    }
+
+    let pendingModalAction = null;
+    function openConfirmModal(title, message, confirmLabel, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      document.getElementById('modal-confirm-btn').textContent = confirmLabel;
+      pendingModalAction = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      pendingModalAction = null;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 4. CANVAS ACTIVITY WHEEL RENDERING & SPIN ANIMATION
+    // =========================================================================
+    const wheelCanvas = document.getElementById('activity-wheel');
+    const wheelCtx = wheelCanvas ? wheelCanvas.getContext('2d') : null;
+    let lastTickSegmentIndex = -1;
+
+    function resizeWheelCanvas() {
+      if (!wheelCanvas || !wheelCtx) return;
+      const rect = wheelCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const size = Math.max(180, Math.round(rect.width || 300));
+      wheelCanvas.width = size * dpr;
+      wheelCanvas.height = size * dpr;
+      wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel(size);
+    }
+
+    function getWheelSlices() {
+      const pool = getAllActivities(state.includeWildcard);
+      const rawWeights = pool.map(item => Math.max(0, Number(state.weights[item.id] ?? item.defaultWeight ?? 1)));
+      const totalWeight = rawWeights.reduce((sum, w) => sum + w, 0);
+      const effectiveWeights = totalWeight > 0 ? rawWeights : pool.map(() => 1);
+      const denom = effectiveWeights.reduce((sum, w) => sum + w, 0);
+
+      let cursor = 0;
+      return pool.map((activity, idx) => {
+        const span = (effectiveWeights[idx] / denom) * Math.PI * 2;
+        const slice = {
+          activity,
+          weight: effectiveWeights[idx],
+          startAngle: cursor,
+          endAngle: cursor + span
+        };
+        cursor += span;
+        return slice;
+      });
+    }
+
+    function drawWheel(sizePx) {
+      if (!wheelCanvas || !wheelCtx) return;
+      const size = sizePx || wheelCanvas.getBoundingClientRect().width || 300;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = Math.max(10, cx - 6);
+
+      wheelCtx.clearRect(0, 0, size, size);
+
+      const slices = getWheelSlices();
+      if (!slices.length) return;
+
+      wheelCtx.save();
+      wheelCtx.translate(cx, cy);
+      wheelCtx.rotate(state.wheelAngle);
+
+      const fontFamily = getComputedStyle(document.body).fontFamily || 'sans-serif';
+
+      slices.forEach((slice) => {
+        wheelCtx.beginPath();
+        wheelCtx.moveTo(0, 0);
+        wheelCtx.arc(0, 0, radius, slice.startAngle, slice.endAngle);
+        wheelCtx.closePath();
+        wheelCtx.fillStyle = slice.activity.color;
+        wheelCtx.fill();
+
+        wheelCtx.lineWidth = 2.5;
+        wheelCtx.strokeStyle = state.theme === 'dark' ? '#241F33' : '#FFFDF9';
+        wheelCtx.stroke();
+
+        const midAngle = (slice.startAngle + slice.endAngle) / 2;
+        const arcSpan = slice.endAngle - slice.startAngle;
+
+        wheelCtx.save();
+        wheelCtx.rotate(midAngle);
+
+        const labelRadius = radius * 0.64;
+        // Match the exact label font size used for the "Swimming" slice
+        const uniformLabelFontPx = Math.max(8.5, Math.min(10.5, radius * 0.064));
+        const emojiSize = Math.max(12, Math.min(16, radius * 0.095));
+
+        if (arcSpan > 0.24) {
+          wheelCtx.textAlign = 'center';
+          wheelCtx.textBaseline = 'middle';
+
+          // Draw the emoji and activity name on one line, side by side.
+          const rawLabel = slice.activity.name === 'Lifting Weights' ? 'Weights' : slice.activity.name;
+          const gap = 3;
+
+          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          const emojiWidth = wheelCtx.measureText(slice.activity.emoji).width;
+
+          wheelCtx.font = `700 ${uniformLabelFontPx}px ${fontFamily}`;
+          const labelWidth = wheelCtx.measureText(rawLabel).width;
+          const combinedWidth = emojiWidth + gap + labelWidth;
+
+          const emojiX = labelRadius - combinedWidth / 2 + emojiWidth / 2;
+          const labelX = labelRadius + combinedWidth / 2 - labelWidth / 2;
+
+          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          wheelCtx.fillText(slice.activity.emoji, emojiX, 0);
+
+          wheelCtx.font = `700 ${uniformLabelFontPx}px ${fontFamily}`;
+          wheelCtx.fillStyle = slice.activity.textColor || '#1E293B';
+          wheelCtx.fillText(rawLabel, labelX, 0);
+        } else {
+          wheelCtx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          wheelCtx.textAlign = 'center';
+          wheelCtx.textBaseline = 'middle';
+          wheelCtx.fillText(slice.activity.emoji, labelRadius, 0);
+        }
+
+        wheelCtx.restore();
+      });
+
+      wheelCtx.restore();
+    }
+
+    function getSliceAtPointer(angle, slices) {
+      const pointerAngleInWheelSpace = (((-Math.PI / 2 - angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      for (let i = 0; i < slices.length; i++) {
+        const s = slices[i];
+        if (pointerAngleInWheelSpace >= s.startAngle && pointerAngleInWheelSpace < s.endAngle) {
+          return { index: i, slice: s };
+        }
+      }
+      return { index: 0, slice: slices[0] };
+    }
+
+    function triggerPointerTick() {
+      const pointer = document.getElementById('wheel-pointer');
+      if (!pointer) return;
+      pointer.classList.remove('pointer-tick');
+      void pointer.offsetWidth;
+      pointer.classList.add('pointer-tick');
+    }
+
+    function spinWheel(isMulligan = false) {
+      if (state.isSpinning) return;
+
+      const inputN = document.getElementById('input-n');
+      const normalizedN = sanitizeN(inputN ? inputN.value : state.n);
+      state.n = normalizedN;
+      if (inputN) inputN.value = normalizedN;
+
+      const slices = getWheelSlices();
+      if (!slices.length) return;
+
+      const totalWeight = slices.reduce((acc, s) => acc + s.weight, 0);
+      let r = Math.random() * totalWeight;
+      let targetIdx = 0;
+      for (let i = 0; i < slices.length; i++) {
+        r -= slices[i].weight;
+        if (r <= 0) {
+          targetIdx = i;
+          break;
+        }
+      }
+
+      const targetSlice = slices[targetIdx];
+      const jitterFrac = 0.25 + Math.random() * 0.5;
+      const desiredSliceAngle = targetSlice.startAngle + (targetSlice.endAngle - targetSlice.startAngle) * jitterFrac;
+
+      const targetMod = (((-Math.PI / 2 - desiredSliceAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const currentMod = ((state.wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let deltaToTarget = targetMod - currentMod;
+      if (deltaToTarget < 0) deltaToTarget += Math.PI * 2;
+
+      const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+      const startAngle = state.wheelAngle;
+      const finalAngle = startAngle + extraSpins + deltaToTarget;
+
+      state.isSpinning = true;
+      updateSpinButtonsUI();
+
+      const duration = 2500;
+      const startTime = performance.now();
+      lastTickSegmentIndex = getSliceAtPointer(startAngle, slices).index;
+
+      function animateFrame(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+
+        state.wheelAngle = startAngle + (finalAngle - startAngle) * eased;
+        drawWheel();
+
+        const currentSeg = getSliceAtPointer(state.wheelAngle, slices).index;
+        if (currentSeg !== lastTickSegmentIndex) {
+          lastTickSegmentIndex = currentSeg;
+          triggerPointerTick();
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(animateFrame);
+        } else {
+          state.wheelAngle = finalAngle;
+          state.isSpinning = false;
+          state.selectedActivityId = targetSlice.activity.id;
+
+          const dayRecord = state.days[state.selectedDay];
+          if (dayRecord) {
+            dayRecord.opened = true;
+            if (dayRecord.n === null && dayRecord.activityId === null) {
+              dayRecord.n = state.n;
+              dayRecord.activityId = state.selectedActivityId;
+              dayRecord.mode = state.mode;
+              dayRecord.updatedAt = new Date().toISOString();
+            }
+          }
+
+          saveState();
+          updateSpinButtonsUI();
+          renderAll();
+
+          const prefix = isMulligan ? 'Mulligan re-spin:' : 'Landed on';
+          showToast(`${prefix} ${targetSlice.activity.emoji} ${targetSlice.activity.name} for N = ${state.n}!`, 'success');
+        }
+      }
+
+      requestAnimationFrame(animateFrame);
+    }
+
+    function updateSpinButtonsUI() {
+      const spinBtn = document.getElementById('btn-spin');
+      const centerBtn = document.getElementById('btn-center-spin');
+      const mulliganBtn = document.getElementById('btn-mulligan');
+      const label = document.getElementById('spin-btn-label');
+
+      if (spinBtn) spinBtn.disabled = state.isSpinning;
+      if (centerBtn) centerBtn.disabled = state.isSpinning;
+      if (mulliganBtn) mulliganBtn.disabled = state.isSpinning;
+
+      if (label && spinBtn) {
+        if (state.isSpinning) {
+          label.textContent = 'Spinning Wheel...';
+          spinBtn.classList.add('opacity-80', 'cursor-not-allowed');
+        } else {
+          label.textContent = 'Spin for Activity';
+          spinBtn.classList.remove('opacity-80', 'cursor-not-allowed');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. UI RENDERING
+    // =========================================================================
+    function renderQuickPicks() {
+      const grid = document.getElementById('quick-pick-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      for (let num = 1; num <= 25; num++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = String(num);
+        const isSelected = state.n === num;
+        btn.className = isSelected
+          ? 'py-1.5 rounded-xl text-xs font-extrabold bg-pink-200 dark:bg-violet-500 text-stone-900 dark:text-white shadow-2xs transition cursor-pointer'
+          : 'py-1.5 rounded-xl text-xs font-semibold bg-pastelCream dark:bg-[#1B1726] hover:bg-pastelApricot dark:hover:bg-[#2E2840] text-stone-700 dark:text-stone-300 transition cursor-pointer';
+        btn.addEventListener('click', () => {
+          state.n = num;
+          const inputN = document.getElementById('input-n');
+          if (inputN) inputN.value = num;
+          saveState();
+          renderAll();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderResultCard() {
+      const activity = getActivityById(state.selectedActivityId);
+      const n = state.n;
+      const modeKey = state.mode === 'easy' ? 'easy' : 'standard';
+      const activePrescription = activity.formulas[modeKey](n);
+
+      document.getElementById('result-icon-badge').textContent = activity.emoji;
+      document.getElementById('result-n-display').textContent = String(n);
+      document.getElementById('preview-n-label').textContent = String(n);
+      document.getElementById('result-activity-name').textContent = activity.name;
+      document.getElementById('result-mode-pill').textContent = modeKey === 'easy' ? 'Easy / Low-Energy' : 'Classic';
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const m = btn.getAttribute('data-mode');
+        if (m === modeKey) {
+          btn.className = 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white dark:bg-[#2E2840] text-stone-900 dark:text-stone-100 shadow-xs cursor-pointer';
+        } else {
+          btn.className = 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer';
+        }
+      });
+
+      document.getElementById('prescription-primary').textContent = activePrescription.primary;
+      document.getElementById('prescription-detail').textContent = activePrescription.detail;
+
+      const allModesContainer = document.getElementById('all-modes-preview');
+      allModesContainer.innerHTML = '';
+      [
+        { key: 'easy', label: 'Easy / Low-Energy' },
+        { key: 'standard', label: 'Classic' }
+      ].forEach(({ key, label }) => {
+        const info = activity.formulas[key](n);
+        const isCurrent = key === modeKey;
+        const row = document.createElement('div');
+        row.className = isCurrent
+          ? 'rounded-xl px-3 py-2 bg-pastelApricot/70 dark:bg-violet-500/20 border border-amber-300/80 dark:border-violet-400/35 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 cursor-pointer'
+          : 'rounded-xl px-3 py-2 bg-pastelCream/75 dark:bg-[#1B1726]/75 hover:bg-pastelCream dark:hover:bg-[#2E2840] border border-stone-200/60 dark:border-violet-200/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 transition cursor-pointer';
+        row.innerHTML = `
+          <span class="font-bold text-stone-800 dark:text-stone-100 shrink-0">${label}</span>
+          <span class="text-stone-700 dark:text-stone-300 sm:text-right">${info.primary}</span>
+        `;
+        row.addEventListener('click', () => {
+          state.mode = key;
+          saveState();
+          renderResultCard();
+        });
+        allModesContainer.appendChild(row);
+      });
+
+      const currentDayData = state.days[state.selectedDay];
+      const completeBtn = document.getElementById('btn-toggle-complete');
+      const completeText = document.getElementById('complete-btn-text');
+      const checkIcon = document.getElementById('complete-check-icon');
+
+      if (currentDayData && currentDayData.completed) {
+        completeBtn.className = 'px-3.5 py-2 rounded-xl border border-emerald-500 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer';
+        completeText.textContent = `Day ${state.selectedDay} Done!`;
+        checkIcon.className = 'w-4 h-4 text-white';
+      } else {
+        completeBtn.className = 'px-3.5 py-2 rounded-xl border border-stone-200 dark:border-violet-200/15 hover:border-emerald-400 hover:bg-pastelSage/60 dark:hover:bg-emerald-400/15 text-stone-700 dark:text-stone-200 hover:text-emerald-900 dark:hover:text-emerald-200 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer';
+        completeText.textContent = `Mark Day ${state.selectedDay} Complete`;
+        checkIcon.className = 'w-4 h-4 text-stone-400';
+      }
+    }
+
+    /**
+     * Minimal Activity Odds & Weights panel: emoji, name, and +/- weight controls only.
+     */
+    function renderWeightsPanel() {
+      const container = document.getElementById('weights-list');
+      if (!container) return;
+      container.innerHTML = '';
+      const pool = getAllActivities(state.includeWildcard);
+
+      pool.forEach((act) => {
+        const w = state.weights[act.id] ?? act.defaultWeight ?? 1;
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-stone-200/80 dark:border-violet-200/12 bg-pastelCream/65 dark:bg-[#1B1726]/75 px-3.5 py-2.5 flex items-center justify-between gap-2';
+
+        card.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base shrink-0">${act.emoji}</span>
+            <span class="text-xs sm:text-sm font-bold text-stone-800 dark:text-stone-100 truncate">${act.name}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${act.isCustom ? `
+              <button
+                type="button"
+                aria-label="Remove custom activity ${act.name}"
+                title="Remove this custom activity"
+                class="activity-remove w-7 h-7 rounded-lg bg-white dark:bg-[#2E2840] hover:bg-rose-100 dark:hover:bg-rose-400/20 border border-rose-200 dark:border-rose-300/20 font-bold text-rose-600 dark:text-rose-300 flex items-center justify-center transition cursor-pointer"
+              >×</button>
+            ` : ''}
+            <button
+              type="button"
+              aria-label="Decrease weight for ${act.name}"
+              class="weight-dec w-7 h-7 rounded-lg bg-white dark:bg-[#2E2840] hover:bg-pastelApricot/60 dark:hover:bg-[#38304D] border border-stone-200 dark:border-violet-200/15 font-bold text-stone-700 dark:text-stone-200 flex items-center justify-center transition cursor-pointer"
+            >−</button>
+            <span class="w-6 text-center text-xs font-extrabold text-stone-800 dark:text-stone-100">${w}x</span>
+            <button
+              type="button"
+              aria-label="Increase weight for ${act.name}"
+              class="weight-inc w-7 h-7 rounded-lg bg-white dark:bg-[#2E2840] hover:bg-pastelApricot/60 dark:hover:bg-[#38304D] border border-stone-200 dark:border-violet-200/15 font-bold text-stone-700 dark:text-stone-200 flex items-center justify-center transition cursor-pointer"
+            >+</button>
+          </div>
+        `;
+
+        const removeButton = card.querySelector('.activity-remove');
+        if (removeButton) {
+          removeButton.addEventListener('click', () => {
+            const shouldRemove = window.confirm(
+              `Remove \"${act.name}\" from the activity wheel? Any Advent days saved with this activity will keep their number and completion status, but their activity selection will be cleared.`
+            );
+            if (!shouldRemove) return;
+
+            state.customActivities = state.customActivities.filter(item => item.id !== act.id);
+            delete state.weights[act.id];
+
+            if (state.selectedActivityId === act.id) {
+              state.selectedActivityId = 'walking';
+            }
+
+            Object.values(state.days).forEach(dayRecord => {
+              if (dayRecord && dayRecord.activityId === act.id) {
+                dayRecord.activityId = null;
+              }
+            });
+
+            saveState();
+            renderAll();
+            showToast(`Removed ${act.name} from the wheel.`, 'info');
+          });
+        }
+
+        card.querySelector('.weight-dec').addEventListener('click', () => {
+          const current = state.weights[act.id] ?? act.defaultWeight ?? 1;
+          state.weights[act.id] = Math.max(0, current - 1);
+          saveState();
+          renderWeightsPanel();
+          drawWheel();
+        });
+
+        card.querySelector('.weight-inc').addEventListener('click', () => {
+          const current = state.weights[act.id] ?? act.defaultWeight ?? 1;
+          state.weights[act.id] = Math.min(5, current + 1);
+          saveState();
+          renderWeightsPanel();
+          drawWheel();
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    /**
+     * Renders the 25-day Advent calendar grid.
+     * Unopened boxes display as pastel wrapped presents with ribbons and a single centered bow emoji (🎀).
+     */
+    function renderAdventBoard() {
+      const grid = document.getElementById('advent-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      let completedCount = 0;
+
+      for (let day = 1; day <= 25; day++) {
+        const record = state.days[day] || {
+          n: null,
+          activityId: null,
+          mode: 'standard',
+          completed: false,
+          opened: false
+        };
+        if (record.completed) completedCount++;
+
+        const isSelected = state.selectedDay === day;
+        const hasEntry = record.n !== null || record.activityId !== null;
+        const isOpened = Boolean(record.opened || record.completed || hasEntry);
+        const actObj = record.activityId ? getActivityById(record.activityId) : null;
+
+        const tile = document.createElement('button');
+        tile.type = 'button';
+
+        if (!isOpened) {
+          const wrapTheme = PRESENT_WRAP_STYLES[(day - 1) % PRESENT_WRAP_STYLES.length];
+          const selectedRing = isSelected ? 'ring-4 ring-purple-300 dark:ring-violet-400 scale-[1.01]' : 'hover:scale-[1.015]';
+          tile.className = `present-box rounded-2xl p-3.5 border ${wrapTheme} ${selectedRing} transition flex flex-col justify-between min-h-[108px] cursor-pointer shadow-2xs`;
+          tile.innerHTML = `
+            <div class="relative z-10 flex items-center justify-between w-full">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-white/75 dark:bg-stone-900/40 text-stone-800 dark:text-stone-100">Day ${day}</span>
+            </div>
+            <div class="relative z-10 flex items-center justify-center my-auto py-1">
+              <span class="text-2xl leading-none select-none" aria-hidden="true">🎀</span>
+            </div>
+            <div class="relative z-10 h-3"></div>
+          `;
+        } else {
+          let tileClasses = 'rounded-2xl p-3.5 border text-left transition flex flex-col justify-between min-h-[108px] cursor-pointer ';
+          if (record.completed) {
+            tileClasses += isSelected
+              ? 'bg-emerald-500 text-white border-emerald-600 ring-4 ring-purple-300/80 shadow-md'
+              : 'bg-emerald-400/90 hover:bg-emerald-500 text-stone-950 border-emerald-500/70 shadow-2xs';
+          } else if (isSelected) {
+            tileClasses += 'bg-pastelApricot dark:bg-violet-500/35 text-stone-900 dark:text-white border-amber-300 dark:border-violet-400 ring-4 ring-purple-200/80 dark:ring-violet-400/25 shadow-xs';
+          } else {
+            tileClasses += 'bg-pastelApricot/65 dark:bg-[#2E2840] hover:bg-pastelApricot dark:hover:bg-[#38304D] text-stone-800 dark:text-stone-100 border-amber-200 dark:border-violet-200/15';
+          }
+          tile.className = tileClasses;
+
+          const statusBadge = record.completed
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/40 text-stone-950">✓ Done</span>`
+            : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/80 dark:bg-white/15 text-stone-800 dark:text-stone-100">N = ${record.n ?? state.n}</span>`;
+
+          const activityLine = actObj
+            ? `<div class="mt-2 flex items-center gap-1.5">
+                 <span class="text-base leading-none">${actObj.emoji}</span>
+                 <span class="text-xs font-bold truncate">${actObj.name}</span>
+               </div>`
+            : `<div class="mt-2 text-xs font-medium opacity-75">Opened — ready to save</div>`;
+
+          tile.innerHTML = `
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-sm font-extrabold">Day ${day}</span>
+              ${statusBadge}
+            </div>
+            ${activityLine}
+          `;
+        }
+
+        tile.addEventListener('click', () => {
+          state.selectedDay = day;
+          const targetRec = state.days[day];
+          if (targetRec) {
+            targetRec.opened = true;
+            if (targetRec.n !== null) {
+              state.n = targetRec.n;
+              const inputN = document.getElementById('input-n');
+              if (inputN) inputN.value = targetRec.n;
+            }
+            if (targetRec.activityId) {
+              state.selectedActivityId = targetRec.activityId;
+            }
+            if (targetRec.mode) {
+              state.mode = targetRec.mode === 'easy' ? 'easy' : 'standard';
+            }
+          }
+          saveState();
+          renderAll();
+        });
+
+        grid.appendChild(tile);
+      }
+
+      const progressText = document.getElementById('header-progress-text');
+      if (progressText) {
+        progressText.textContent = `${completedCount} / 25 Days`;
+      }
+      const progressBar = document.getElementById('header-progress-bar');
+      if (progressBar) {
+        progressBar.style.width = `${(completedCount / 25) * 100}%`;
+      }
+      document.getElementById('active-day-label').textContent = `Day ${state.selectedDay}`;
+      document.getElementById('assign-day-btn-label').textContent = `Day ${state.selectedDay}`;
+
+      const selRecord = state.days[state.selectedDay];
+      document.getElementById('inspector-day-title').textContent = `Day ${state.selectedDay}`;
+      const summaryEl = document.getElementById('inspector-summary');
+      if (selRecord && (selRecord.n !== null || selRecord.activityId !== null)) {
+        const act = selRecord.activityId ? getActivityById(selRecord.activityId) : null;
+        const modeKey = selRecord.mode === 'easy' ? 'easy' : 'standard';
+        const prescription = act ? act.formulas[modeKey](selRecord.n || state.n).primary : '';
+        const statusLabel = selRecord.completed ? '✅ Completed' : '🎁 Opened';
+        summaryEl.innerHTML = `
+          <span class="font-bold">${statusLabel}</span> •
+          N = <span class="font-bold">${selRecord.n ?? '—'}</span> •
+          ${act ? `<span class="font-bold">${act.emoji} ${act.name}</span>` : 'No activity'}
+          ${prescription ? `— <span class="opacity-85">${prescription}</span>` : ''}
+        `;
+      } else if (selRecord && selRecord.opened) {
+        summaryEl.textContent = `Day ${state.selectedDay} is unwrapped! Pick N, spin the wheel, and click "Save Current" or "Mark Day Complete".`;
+      } else {
+        summaryEl.textContent = `Day ${state.selectedDay} is still wrapped. Click it to unwrap, or pick N and spin the wheel.`;
+      }
+    }
+
+    function renderReferenceTable() {
+      const tbody = document.getElementById('reference-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      const all = getAllActivities(true);
+
+      all.forEach((act) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-pastelCream/50 dark:hover:bg-[#2E2840]/50 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-bold text-stone-800 dark:text-stone-100 whitespace-nowrap">
+            <span class="mr-1.5">${act.emoji}</span>${act.name}
+          </td>
+          <td class="py-3 px-4">${act.refTable.easy}</td>
+          <td class="py-3 px-4 font-medium">${act.refTable.standard}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      renderQuickPicks();
+      renderResultCard();
+      renderWeightsPanel();
+      renderAdventBoard();
+      renderReferenceTable();
+      drawWheel();
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function bindEvents() {
+      const themeToggleBtn = document.getElementById('btn-theme-toggle');
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          saveState();
+          applyTheme();
+        });
+      }
+
+      const inputN = document.getElementById('input-n');
+      inputN.addEventListener('input', (e) => {
+        const raw = e.target.value;
+        if (raw === '') return;
+        const parsed = parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 1) {
+          state.n = Math.min(25, parsed);
+          saveState();
+          renderQuickPicks();
+          renderResultCard();
+        }
+      });
+
+      inputN.addEventListener('blur', () => {
+        state.n = sanitizeN(inputN.value);
+        inputN.value = state.n;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-random-n').addEventListener('click', () => {
+        const randNum = Math.floor(Math.random() * 25) + 1;
+        state.n = randNum;
+        inputN.value = randNum;
+        saveState();
+        renderAll();
+        showToast(`Picked N = ${randNum} (1–25)`, 'info');
+      });
+
+      const wildcardToggle = document.getElementById('toggle-wildcard');
+      wildcardToggle.checked = state.includeWildcard;
+      wildcardToggle.addEventListener('change', (e) => {
+        state.includeWildcard = e.target.checked;
+        if (!state.includeWildcard && state.selectedActivityId === 'wildcard') {
+          state.selectedActivityId = 'walking';
+        }
+        saveState();
+        renderWeightsPanel();
+        renderResultCard();
+        drawWheel();
+      });
+
+      document.getElementById('btn-spin').addEventListener('click', () => spinWheel(false));
+      document.getElementById('btn-center-spin').addEventListener('click', () => spinWheel(false));
+      document.getElementById('btn-mulligan').addEventListener('click', () => spinWheel(true));
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-mode');
+          if (mode === 'easy' || mode === 'standard') {
+            state.mode = mode;
+            saveState();
+            renderResultCard();
+          }
+        });
+      });
+
+      const addForm = document.getElementById('add-activity-form');
+      const presetSelect = document.getElementById('new-activity-preset');
+      const customUnitWrap = document.getElementById('custom-unit-wrapper');
+
+      document.getElementById('btn-toggle-add-activity').addEventListener('click', () => {
+        addForm.classList.toggle('hidden');
+        if (!addForm.classList.contains('hidden')) {
+          document.getElementById('new-activity-name').focus();
+        }
+      });
+
+      document.getElementById('btn-cancel-add-activity').addEventListener('click', () => {
+        addForm.classList.add('hidden');
+      });
+
+      presetSelect.addEventListener('change', () => {
+        if (presetSelect.value === 'custom') {
+          customUnitWrap.classList.remove('hidden');
+        } else {
+          customUnitWrap.classList.add('hidden');
+        }
+      });
+
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('new-activity-name');
+        const emojiInput = document.getElementById('new-activity-emoji');
+        const unitInput = document.getElementById('new-activity-unit');
+
+        const nameVal = nameInput.value.trim();
+        if (!nameVal) return;
+
+        const built = buildCustomActivity(
+          nameVal,
+          emojiInput.value.trim() || '🌿',
+          presetSelect.value,
+          unitInput.value.trim(),
+          state.customActivities.length
+        );
+        built.preset = presetSelect.value;
+        built.unit = unitInput.value.trim();
+
+        state.customActivities.push(built);
+        state.weights[built.id] = 1;
+        state.selectedActivityId = built.id;
+
+        nameInput.value = '';
+        emojiInput.value = '🌿';
+        unitInput.value = '';
+        presetSelect.value = 'minutes';
+        customUnitWrap.classList.add('hidden');
+        addForm.classList.add('hidden');
+
+        saveState();
+        renderAll();
+        showToast(`Added ${built.emoji} ${built.name} to the wheel!`, 'success');
+      });
+
+      document.getElementById('btn-toggle-complete').addEventListener('click', () => {
+        const day = state.selectedDay;
+        const rec = state.days[day];
+        if (!rec) return;
+        const nextCompleted = !rec.completed;
+        rec.completed = nextCompleted;
+        rec.opened = true;
+        if (rec.n === null) rec.n = state.n;
+        if (rec.activityId === null) rec.activityId = state.selectedActivityId;
+        rec.mode = state.mode;
+        rec.updatedAt = new Date().toISOString();
+
+        saveState();
+        renderAll();
+
+        if (nextCompleted) {
+          triggerCompletionSparkles();
+          showToast(`Day ${day} marked complete!`, 'success');
+        } else {
+          showToast(`Day ${day} marked as opened.`, 'info');
+        }
+      });
+
+      document.getElementById('btn-assign-current-day').addEventListener('click', () => {
+        const day = state.selectedDay;
+        state.n = sanitizeN(inputN.value);
+        inputN.value = state.n;
+        state.days[day] = {
+          ...state.days[day],
+          n: state.n,
+          activityId: state.selectedActivityId,
+          mode: state.mode,
+          opened: true,
+          updatedAt: new Date().toISOString()
+        };
+        saveState();
+        renderAdventBoard();
+        showToast(`Saved N = ${state.n} & ${getActivityById(state.selectedActivityId).name} to Day ${day}.`, 'success');
+      });
+
+      document.getElementById('btn-clear-day').addEventListener('click', () => {
+        const day = state.selectedDay;
+        state.days[day] = {
+          n: null,
+          activityId: null,
+          mode: 'standard',
+          completed: false,
+          opened: false,
+          updatedAt: null
+        };
+        saveState();
+        renderAll();
+        showToast(`Day ${day} re-wrapped and cleared.`, 'info');
+      });
+
+      document.getElementById('btn-reset-challenge').addEventListener('click', () => {
+        openConfirmModal(
+          'Reset 25-Day Challenge?',
+          'This will clear all saved entries and completion checkmarks across Days 1–25. Your wheel weights and current number N will be kept.',
+          'Yes, Reset Board',
+          () => {
+            state.days = createDefaultAdventDays();
+            state.selectedDay = 1;
+            saveState();
+            renderAll();
+            showToast('25-Day Advent Challenge reset.', 'info');
+          }
+        );
+      });
+
+      document.getElementById('modal-cancel-btn').addEventListener('click', closeConfirmModal);
+      document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+        const fn = pendingModalAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      });
+
+      window.addEventListener('resize', () => {
+        resizeWheelCanvas();
+        resizeSparkleOverlay();
+      });
+    }
+
+    // =========================================================================
+    // 7. FULL-SCREEN PASTEL SPARKLE COMPLETION EFFECT (5s WITH FADE-OUT)
+    // =========================================================================
+    const sparkleCanvas = document.getElementById('completion-sparkle-overlay');
+    const sparkleCtx = sparkleCanvas ? sparkleCanvas.getContext('2d') : null;
+    let sparkleAnimFrameId = null;
+    let sparkleFadeTimeoutId = null;
+    let sparkleHideTimeoutId = null;
+    let sparkleParticles = [];
+
+    function resizeSparkleOverlay() {
+      if (!sparkleCanvas || !sparkleCtx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      sparkleCanvas.width = Math.max(1, Math.floor(width * dpr));
+      sparkleCanvas.height = Math.max(1, Math.floor(height * dpr));
+      sparkleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawFourPointSparkle(ctx, x, y, outerRadius, innerRadius, rotation, fillStyle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? outerRadius : innerRadius;
+        const angle = (i * Math.PI) / 4;
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function triggerCompletionSparkles() {
+      if (!sparkleCanvas || !sparkleCtx) return;
+
+      if (sparkleAnimFrameId) cancelAnimationFrame(sparkleAnimFrameId);
+      if (sparkleFadeTimeoutId) clearTimeout(sparkleFadeTimeoutId);
+      if (sparkleHideTimeoutId) clearTimeout(sparkleHideTimeoutId);
+
+      resizeSparkleOverlay();
+
+      const width = window.innerWidth || document.documentElement.clientWidth || 1024;
+      const height = window.innerHeight || document.documentElement.clientHeight || 768;
+      const pastelPalette = [
+        '#F9A8D4', // pastel pink
+        '#C4B5FD', // pastel lavender/purple
+        '#93C5FD', // pastel sky blue
+        '#FDBA74', // pastel peach/orange
+        '#86EFAC', // pastel mint
+        '#FDE68A'  // pastel butter
+      ];
+
+      const count = Math.min(95, Math.max(55, Math.floor((width * height) / 18000)));
+      sparkleParticles = Array.from({ length: count }, () => {
+        const size = 8 + Math.random() * 11;
+        return {
+          x: Math.random() * width,
+          y: -25 - Math.random() * height * 0.55,
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: 1.15 + Math.random() * 1.85,
+          size,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.04,
+          twinklePhase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.05 + Math.random() * 0.06,
+          color: pastelPalette[Math.floor(Math.random() * pastelPalette.length)]
+        };
+      });
+
+      sparkleCanvas.style.display = 'block';
+      sparkleCanvas.style.opacity = '1';
+
+      const totalDurationMs = 10000;
+      const fadeStartMs = 7500;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / totalDurationMs);
+
+        sparkleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        const globalFade = elapsed <= fadeStartMs
+          ? 1
+          : Math.max(0, 1 - (elapsed - fadeStartMs) / (totalDurationMs - fadeStartMs));
+
+        for (let i = 0; i < sparkleParticles.length; i++) {
+          const p = sparkleParticles[i];
+          p.x += p.vx + Math.sin(elapsed * 0.002 + p.twinklePhase) * 0.35;
+          p.y += p.vy;
+          p.rotation += p.vRot;
+          p.twinklePhase += p.twinkleSpeed;
+
+          const twinkle = 0.6 + 0.4 * Math.sin(p.twinklePhase);
+          const alpha = Math.max(0, Math.min(1, twinkle * globalFade));
+
+          sparkleCtx.save();
+          sparkleCtx.globalAlpha = alpha;
+          drawFourPointSparkle(
+            sparkleCtx,
+            p.x,
+            p.y,
+            p.size,
+            p.size * 0.34,
+            p.rotation,
+            p.color
+          );
+          sparkleCtx.restore();
+        }
+
+        if (progress < 1) {
+          sparkleAnimFrameId = requestAnimationFrame(step);
+        } else {
+          sparkleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          sparkleAnimFrameId = null;
+        }
+      }
+
+      sparkleAnimFrameId = requestAnimationFrame(step);
+
+      sparkleFadeTimeoutId = setTimeout(() => {
+        sparkleCanvas.style.opacity = '0';
+      }, fadeStartMs);
+
+      sparkleHideTimeoutId = setTimeout(() => {
+        sparkleCanvas.style.display = 'none';
+      }, totalDurationMs);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        checkStorageAccess();
+        loadState();
+        applyTheme();
+        const inputN = document.getElementById('input-n');
+        if (inputN) inputN.value = state.n;
+        bindEvents();
+        renderAll();
+        resizeWheelCanvas();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
